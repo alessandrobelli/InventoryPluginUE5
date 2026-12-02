@@ -4,7 +4,9 @@
 #include "InventoryManagement/Inv_InventoryStatics.h"
 
 #include "InventoryManagement/Components/Inv_InventoryComponent.h"
+#include "Items/Inv_InventoryItem.h"
 #include "Items/Components/Inv_ItemComponent.h"
+#include "Items/Fragments/Inv_ItemFragment.h"
 #include "Widgets/Inventory/InventoryBase/Inv_InventoryBase.h"
 
 UInv_InventoryComponent* UInv_InventoryStatics::GetInventoryComponent(const APlayerController* PlayerController)
@@ -70,4 +72,34 @@ UInv_InventoryBase* UInv_InventoryStatics::GetInventoryWidget(APlayerController*
 	if (!IsValid(InventoryBase)) return nullptr;
 
 	return InventoryBase;
+}
+
+int32 UInv_InventoryStatics::GetInventoryWeight(const APlayerController* PC)
+{
+	UInv_InventoryComponent* IC = GetInventoryComponent(PC);
+	if (!IsValid(IC)) return 0;
+
+	return IC->GetInventoryWeight();
+
+}
+
+int32 UInv_InventoryStatics::GetWeightTier(float TotalWeight, float LightThreshold, float MediumThreshold, float HeavyThreshold)
+{
+	if (TotalWeight <= LightThreshold) return 0;
+	if (TotalWeight <= MediumThreshold) return 1;
+	if (TotalWeight <= HeavyThreshold) return 2;
+	return 3;
+}
+
+int32 UInv_InventoryStatics::GetStackTransferAmount(int32 Requested, int32 TargetStackCount, int32 MaxStackSize)
+{
+	return FMath::Max(0, FMath::Min(Requested, MaxStackSize - TargetStackCount));
+}
+
+int32 UInv_InventoryStatics::CalculateInventoryWeight(const UInv_InventoryComponent* InventoryComponent)
+{
+	if (!IsValid(InventoryComponent)) return 0;
+	
+	// Use the existing GetInventoryWeight method from the component
+	return InventoryComponent->GetInventoryWeight();
 }

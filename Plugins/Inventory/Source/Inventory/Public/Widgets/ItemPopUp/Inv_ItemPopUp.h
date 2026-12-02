@@ -35,6 +35,7 @@ public:
 	
 	void CollapseSplitButton();
 	void CollapseConsumeButton();
+	void CollapseDropButton();
 	void SetSliderParams(const float Max, const float Value) const;
 	FVector2D GetBoxSize() const;
 	void SetGridIndex(const int32 Index) { GridIndex = Index; }

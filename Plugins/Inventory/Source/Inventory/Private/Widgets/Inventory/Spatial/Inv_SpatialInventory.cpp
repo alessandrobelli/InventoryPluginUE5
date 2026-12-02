@@ -9,10 +9,12 @@
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
 #include "InventoryManagement/Inv_InventoryStatics.h"
 #include "InventoryManagement/Components/Inv_InventoryComponent.h"
 #include "Items/Inv_InventoryItem.h"
+#include "Player/Inv_PlayerController.h"
 #include "Widgets/Inventory/GridSlots/Inv_EquippedGridSlot.h"
 #include "Widgets/Inventory/HoverItem/Inv_HoverItem.h"
 #include "Widgets/Inventory/SlottedItems/Inv_EquippedSlottedItem.h"
@@ -24,16 +26,28 @@
 void UInv_SpatialInventory::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
+	
 
-	Button_Equippables->OnClicked.AddDynamic(this, &ThisClass::ShowEquippables);
-	Button_Consumables->OnClicked.AddDynamic(this, &ThisClass::ShowConsumables);
-	Button_Craftables->OnClicked.AddDynamic(this, &ThisClass::ShowCraftables);
+	// A widget with Grid_Unified shows every category in one grid; otherwise one grid per category with tab buttons.
+	if (IsValid(Grid_Unified))
+	{
+		Grid_Unified->SetOwningCanvas(CanvasPanel);
+		ActiveGrid = Grid_Unified;
+		
+		if (IsValid(Switcher)) Switcher->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	else
+	{
+		if (IsValid(Button_Equippables)) Button_Equippables->OnClicked.AddDynamic(this, &ThisClass::ShowEquippables);
+		if (IsValid(Button_Consumables)) Button_Consumables->OnClicked.AddDynamic(this, &ThisClass::ShowConsumables);
+		if (IsValid(Button_Craftables)) Button_Craftables->OnClicked.AddDynamic(this, &ThisClass::ShowCraftables);
 
-	Grid_Equippables->SetOwningCanvas(CanvasPanel);
-	Grid_Consumables->SetOwningCanvas(CanvasPanel);
-	Grid_Craftables->SetOwningCanvas(CanvasPanel);
-
-	ShowEquippables();
+		for (UInv_InventoryGrid* Grid : {Grid_Equippables.Get(), Grid_Consumables.Get(), Grid_Craftables.Get()})
+		{
+			if (IsValid(Grid)) Grid->SetOwningCanvas(CanvasPanel);
+		}
+		ShowEquippables();
+	}
 
 	WidgetTree->ForEachWidget([this](UWidget* Widget)
 	{
@@ -43,6 +57,66 @@ void UInv_SpatialInventory::NativeOnInitialized()
 			EquippedGridSlot->EquippedGridSlotClicked.AddDynamic(this, &ThisClass::EquippedGridSlotClicked);
 		}
 	});
+	
+	UpdateWeightDisplay();
+}
+
+void UInv_SpatialInventory::NativeConstruct()
+{
+	Super::NativeConstruct();
+	
+	// Bind to inventory component delegates
+	UInv_InventoryComponent* InventoryComponent = UInv_InventoryStatics::GetInventoryComponent(GetOwningPlayer());
+	if (IsValid(InventoryComponent))
+	{
+		InventoryComponent->OnItemAdded.AddDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnItemRemoved.AddDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnItemEquipped.AddDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnItemUnequipped.AddDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnStackChange.AddDynamic(this, &ThisClass::OnInventoryStackChanged);
+	}
+}
+
+void UInv_SpatialInventory::NativeDestruct()
+{
+	// Unbind from inventory component delegates
+	UInv_InventoryComponent* InventoryComponent = UInv_InventoryStatics::GetInventoryComponent(GetOwningPlayer());
+	if (IsValid(InventoryComponent))
+	{
+		InventoryComponent->OnItemAdded.RemoveDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnItemRemoved.RemoveDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnItemEquipped.RemoveDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnItemUnequipped.RemoveDynamic(this, &ThisClass::OnInventoryItemChanged);
+		InventoryComponent->OnStackChange.RemoveDynamic(this, &ThisClass::OnInventoryStackChanged);
+	}
+	
+	Super::NativeDestruct();
+}
+
+void UInv_SpatialInventory::UpdateWeightDisplay()
+{
+	if (!IsValid(Text_TotalWeight)) return;
+
+	const UInv_InventoryComponent* InventoryComponent = UInv_InventoryStatics::GetInventoryComponent(GetOwningPlayer());
+	if (!IsValid(InventoryComponent)) return;
+
+	const int32 TotalWeight = InventoryComponent->GetInventoryWeight();
+	FString WeightText = FString::Printf(TEXT("Weight: %d"), TotalWeight);
+	if (const AInv_PlayerController* InvPlayerController = Cast<AInv_PlayerController>(GetOwningPlayer()))
+	{
+		WeightText = FString::Printf(TEXT("Weight: %d (%s)"), TotalWeight, *InvPlayerController->GetWeightTierName());
+	}
+	Text_TotalWeight->SetText(FText::FromString(WeightText));
+}
+
+void UInv_SpatialInventory::OnInventoryItemChanged(UInv_InventoryItem* Item)
+{
+	UpdateWeightDisplay();
+}
+
+void UInv_SpatialInventory::OnInventoryStackChanged(const FInv_SlotAvailabilityResult& Result)
+{
+	UpdateWeightDisplay();
 }
 
 void UInv_SpatialInventory::EquippedGridSlotClicked(UInv_EquippedGridSlot* GridSlot,
@@ -66,7 +140,10 @@ void UInv_SpatialInventory::EquippedGridSlotClicked(UInv_EquippedGridSlot* GridS
 	InventoryComponent->Server_EquipSlotClicked(HoverItem->GetInventoryItem(), nullptr);
 
 	// Clear the Hover Item
-	Grid_Equippables->ClearHoverItem();
+	if (ActiveGrid.IsValid())
+	{
+		ActiveGrid->ClearHoverItem();
+	}
 }
 
 void UInv_SpatialInventory::EquippedSlottedItemClicked(UInv_EquippedSlottedItem* EquippedSlottedItem)
@@ -89,7 +166,10 @@ void UInv_SpatialInventory::EquippedSlottedItemClicked(UInv_EquippedSlottedItem*
 	ClearSlotOfItem(EquippedGridSlot);
 
 	// Assign previously equipped item to the hover item
-	Grid_Equippables->AssignHoverItem(ItemToUnequip);
+	if (ActiveGrid.IsValid())
+	{
+		ActiveGrid->AssignHoverItem(ItemToUnequip);
+	}
 
 	// Remove of the equipped slotted item from the equipped grid slot
 	RemoveEquippedSlottedItem(EquippedSlottedItem);
@@ -103,7 +183,7 @@ void UInv_SpatialInventory::EquippedSlottedItemClicked(UInv_EquippedSlottedItem*
 
 FReply UInv_SpatialInventory::NativeOnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
-	ActiveGrid->DropItem();
+	if (ActiveGrid.IsValid()) ActiveGrid->DropItem();
 	return FReply::Handled();
 }
 
@@ -231,18 +311,18 @@ void UInv_SpatialInventory::BroadcastSlotClickedDelegates(UInv_InventoryItem* It
 
 FInv_SlotAvailabilityResult UInv_SpatialInventory::HasRoomForItem(UInv_ItemComponent* ItemComponent) const
 {
-	switch (UInv_InventoryStatics::GetItemCategoryFromItemComp(ItemComponent))
+	if (IsValid(Grid_Unified))
 	{
-	case EInv_ItemCategory::Equippable:
-		return Grid_Equippables->HasRoomForItem(ItemComponent);
-	case EInv_ItemCategory::Consumable:
-		return Grid_Consumables->HasRoomForItem(ItemComponent);
-	case EInv_ItemCategory::Craftable:
-		return Grid_Craftables->HasRoomForItem(ItemComponent);
-	default:
-		UE_LOG(LogInventory, Error, TEXT("UInv_SpatialInventory::HasRoomForItem - Invalid Item Category"));
-		return FInv_SlotAvailabilityResult();
+		return Grid_Unified->HasRoomForItem(ItemComponent);
 	}
+
+	if (UInv_InventoryGrid* Grid = GetGridForCategory(UInv_InventoryStatics::GetItemCategoryFromItemComp(ItemComponent)))
+	{
+		return Grid->HasRoomForItem(ItemComponent);
+	}
+
+	UE_LOG(LogInventory, Error, TEXT("UInv_SpatialInventory::HasRoomForItem - no grid for this item's category"));
+	return FInv_SlotAvailabilityResult();
 }
 
 void UInv_SpatialInventory::OnItemHovered(UInv_InventoryItem* Item)
@@ -282,9 +362,15 @@ void UInv_SpatialInventory::OnItemUnhovered()
 
 bool UInv_SpatialInventory::HasHoverItem() const
 {
-	if (Grid_Equippables->HasHoverItem()) return true;
-	if (Grid_Consumables->HasHoverItem()) return true;
-	if (Grid_Craftables->HasHoverItem()) return true;
+	if (IsValid(Grid_Unified))
+	{
+		return Grid_Unified->HasHoverItem();
+	}
+
+	for (const UInv_InventoryGrid* Grid : {Grid_Equippables.Get(), Grid_Consumables.Get(), Grid_Craftables.Get()})
+	{
+		if (IsValid(Grid) && Grid->HasHoverItem()) return true;
+	}
 	return false;
 }
 
@@ -296,7 +382,15 @@ UInv_HoverItem* UInv_SpatialInventory::GetHoverItem() const
 
 float UInv_SpatialInventory::GetTileSize() const
 {
-	return Grid_Equippables->GetTileSize();
+	if (IsValid(Grid_Unified))
+	{
+		return Grid_Unified->GetTileSize();
+	}
+	if (ActiveGrid.IsValid())
+	{
+		return ActiveGrid->GetTileSize();
+	}
+	return 64.0f;
 }
 
 void UInv_SpatialInventory::ShowEquippedItemDescription(UInv_InventoryItem* Item)
@@ -342,8 +436,11 @@ UInv_ItemDescription* UInv_SpatialInventory::GetItemDescription()
 {
 	if (!IsValid(ItemDescription))
 	{
-		ItemDescription = CreateWidget<UInv_ItemDescription>(GetOwningPlayer(), ItemDescriptionClass);
-		CanvasPanel->AddChild(ItemDescription);
+		if (IsValid(ItemDescriptionClass))
+		{
+			ItemDescription = CreateWidget<UInv_ItemDescription>(GetOwningPlayer(), ItemDescriptionClass);
+			CanvasPanel->AddChild(ItemDescription);
+		}
 	}
 
 	return ItemDescription;
@@ -353,8 +450,11 @@ UInv_ItemDescription* UInv_SpatialInventory::GetEquippedItemDescription()
 {
 	if (!IsValid(EquippedItemDescription))
 	{
-		EquippedItemDescription = CreateWidget<UInv_ItemDescription>(GetOwningPlayer(), EquippedItemDescriptionClass);
-		CanvasPanel->AddChild(EquippedItemDescription);
+		if (IsValid(EquippedItemDescriptionClass))
+		{
+			EquippedItemDescription = CreateWidget<UInv_ItemDescription>(GetOwningPlayer(), EquippedItemDescriptionClass);
+			CanvasPanel->AddChild(EquippedItemDescription);
+		}
 	}
 
 	return EquippedItemDescription;
@@ -378,10 +478,22 @@ void UInv_SpatialInventory::ShowCraftables()
 
 void UInv_SpatialInventory::DisableButton(UButton* Button)
 {
-	Button_Equippables->SetIsEnabled(true);
-	Button_Consumables->SetIsEnabled(true);
-	Button_Craftables->SetIsEnabled(true);
-	Button->SetIsEnabled(false);
+	for (UButton* TabButton : {Button_Equippables.Get(), Button_Consumables.Get(), Button_Craftables.Get()})
+	{
+		if (IsValid(TabButton)) TabButton->SetIsEnabled(true);
+	}
+	if (IsValid(Button)) Button->SetIsEnabled(false);
+}
+
+UInv_InventoryGrid* UInv_SpatialInventory::GetGridForCategory(EInv_ItemCategory Category) const
+{
+	switch (Category)
+	{
+	case EInv_ItemCategory::Equippable: return Grid_Equippables;
+	case EInv_ItemCategory::Consumable: return Grid_Consumables;
+	case EInv_ItemCategory::Craftable: return Grid_Craftables;
+	default: return nullptr;
+	}
 }
 
 void UInv_SpatialInventory::SetActiveGrid(UInv_InventoryGrid* Grid, UButton* Button)
@@ -395,5 +507,8 @@ void UInv_SpatialInventory::SetActiveGrid(UInv_InventoryGrid* Grid, UButton* But
 	if (ActiveGrid.IsValid()) ActiveGrid->ShowCursor();
 	DisableButton(Button);
 
-	Switcher->SetActiveWidget(Grid);
+	if (IsValid(Switcher))
+	{
+		Switcher->SetActiveWidget(Grid);
+	}
 }

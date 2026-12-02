@@ -30,3 +30,7 @@
 .vscode
 # VSCode History Files
 **/.history
+
+# Plugin build output
+Plugins/*/Binaries/
+Plugins/*/Intermediate/

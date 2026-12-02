@@ -29,6 +29,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	static EInv_ItemCategory GetItemCategoryFromItemComp(UInv_ItemComponent* ItemComponent);
 
+	// Weight tier for a total carried weight: 0 Light, 1 Medium, 2 Heavy, 3 Overburdened.
+	// Each threshold is the inclusive upper bound of its tier.
+	static int32 GetWeightTier(float TotalWeight, float LightThreshold, float MediumThreshold, float HeavyThreshold);
+
+	// How many items can move onto a stack that holds TargetStackCount without exceeding MaxStackSize.
+	static int32 GetStackTransferAmount(int32 Requested, int32 TargetStackCount, int32 MaxStackSize);
+
 	template<typename T, typename FuncT>
 	static void ForEach2D(TArray<T>& Array, int32 Index, const FIntPoint& Range2D, int32 GridColumns, FuncT Function);
 
@@ -42,6 +49,12 @@ public:
 	static UInv_HoverItem* GetHoverItem(const APlayerController* PC);
 
 	static UInv_InventoryBase* GetInventoryWidget(APlayerController* PC);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	static int32 GetInventoryWeight(const APlayerController* PC);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	static int32 CalculateInventoryWeight(const UInv_InventoryComponent* InventoryComponent);
 };
 
 template <typename T, typename FuncT>

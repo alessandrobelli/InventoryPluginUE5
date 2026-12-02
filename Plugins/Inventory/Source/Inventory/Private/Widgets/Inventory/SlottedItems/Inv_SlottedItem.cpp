@@ -38,6 +38,7 @@ void UInv_SlottedItem::NativeOnDragDetected(const FGeometry& InGeometry, const F
 	// Fill the payload before broadcasting: the grid reads it to build the drag visual.
 	Operation->DraggedItemData = GetInventoryItem();
 	Operation->OriginalSlotWidget = this;
+	Operation->bSplitStack = InMouseEvent.IsShiftDown() && IsStackable();
 	OnDragStarted.Broadcast(Operation);
 
 	// Hide the original widget so the grid slots underneath receive the drop.

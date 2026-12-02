@@ -71,6 +71,11 @@ void UInv_ItemPopUp::CollapseConsumeButton()
 	Button_Consume->SetVisibility(ESlateVisibility::Collapsed);
 }
 
+void UInv_ItemPopUp::CollapseDropButton()
+{
+	Button_Drop->SetVisibility(ESlateVisibility::Collapsed);
+}
+
 void UInv_ItemPopUp::SetSliderParams(const float Max, const float Value) const
 {
 	Slider_Split->SetMaxValue(Max);

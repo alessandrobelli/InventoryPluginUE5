@@ -29,3 +29,13 @@ bool UInv_InventoryItem::IsConsumable() const
 {
 	return GetItemManifest().GetItemCategory() == EInv_ItemCategory::Consumable;
 }
+
+int32 UInv_InventoryItem::GetItemWeight() const
+{
+	const FInv_ItemManifest& Manifest = GetItemManifest();
+	if (const FInv_WeightFragment* WeightFragment = Manifest.GetFragmentOfType<FInv_WeightFragment>())
+	{
+		return WeightFragment->GetWeight();
+	}
+	return 0;
+}

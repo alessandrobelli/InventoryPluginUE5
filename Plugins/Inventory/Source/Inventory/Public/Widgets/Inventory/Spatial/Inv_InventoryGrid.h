@@ -112,6 +112,10 @@ private:
 	bool ShouldFillInStacks(const int32 RoomInClickedSlot, const int32 HoveredStackCount) const;
 	void FillInStacks(const int32 FillAmount, const int32 Remainder, const int32 Index);
 	void CreateItemPopUp(const int32 GridIndex);
+	void CreateSplitPopUp(const int32 SourceIndex);
+
+	// Target tile of a Shift+drag split, waiting for the amount from the split pop-up.
+	FIntPoint PendingSplitTile{INDEX_NONE, INDEX_NONE};
 	void PutHoverItemBack();
 	
 
@@ -156,7 +160,7 @@ private:
 	void OnGridSlotDragOver(int32 GridIndex, UDragDropOperation* Operation);
 
 	UFUNCTION()
-	void OnPopUpMenuSplit(int32 SplitAmount, int32 Index);
+	void OnDragSplitConfirmed(int32 SplitAmount, int32 SourceIndex);
 
 	UFUNCTION()
 	void OnPopUpMenuDrop(int32 Index);

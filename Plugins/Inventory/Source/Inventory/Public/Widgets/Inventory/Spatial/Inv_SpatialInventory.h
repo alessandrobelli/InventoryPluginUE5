@@ -14,6 +14,7 @@ class UCanvasPanel;
 class UButton;
 class UInv_InventoryGrid;
 class UWidgetSwitcher;
+class UTextBlock;
 /**
  * 
  */
@@ -24,6 +25,8 @@ class INVENTORY_API UInv_SpatialInventory : public UInv_InventoryBase
 
 public:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -41,28 +44,31 @@ private:
 
 	UPROPERTY(meta=(BindWidget))
 	TObjectPtr<UCanvasPanel> CanvasPanel;
+	
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<UTextBlock> Text_TotalWeight;
 
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UWidgetSwitcher> Switcher;
 
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<UInv_InventoryGrid> Grid_Unified;
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UInv_InventoryGrid> Grid_Equippables;
 
-
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UInv_InventoryGrid> Grid_Consumables;
 
-
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UInv_InventoryGrid> Grid_Craftables;
 
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UButton> Button_Equippables;
 
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UButton> Button_Consumables;
 
-	UPROPERTY(meta=(BindWidget))
+	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UButton> Button_Craftables;
 
 	UPROPERTY(EditAnywhere, Category = "Inventory")
@@ -112,6 +118,15 @@ private:
 
 	UFUNCTION()
 	void EquippedSlottedItemClicked(UInv_EquippedSlottedItem* EquippedSlottedItem);
+	
+	UFUNCTION()
+	void UpdateWeightDisplay();
+	
+	UFUNCTION()
+	void OnInventoryItemChanged(UInv_InventoryItem* Item);
+	
+	UFUNCTION()
+	void OnInventoryStackChanged(const FInv_SlotAvailabilityResult& Result);
 
 	void SetItemDescriptionSizeAndPosition(UInv_ItemDescription* Description, UCanvasPanel* Canvas) const;
 	void SetEquippedItemDescriptionSizeAndPosition(UInv_ItemDescription* Description,UInv_ItemDescription* EquippedDescription, UCanvasPanel* Canvas) const;
@@ -122,6 +137,7 @@ private:
 	void MakeEquippedSlottedItem(UInv_EquippedSlottedItem* EquippedSlottedItem, UInv_EquippedGridSlot* EquippedGridSlot,
 	                             UInv_InventoryItem* ItemToEquip);
 	void BroadcastSlotClickedDelegates(UInv_InventoryItem* ItemToEquip, UInv_InventoryItem* ItemToUnequip) const;
+	UInv_InventoryGrid* GetGridForCategory(EInv_ItemCategory Category) const;
 
 	TWeakObjectPtr<UInv_InventoryGrid> ActiveGrid;
 };

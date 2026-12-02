@@ -28,6 +28,9 @@ public:
 	int32 GetTotalStackCount() const { return TotalStackCount; }
 	void SetTotalStackCount(int32 Count) { TotalStackCount = Count; }
 	
+	// Helper to get weight from the item's manifest
+	int32 GetItemWeight() const;
+	
 
 private:
 

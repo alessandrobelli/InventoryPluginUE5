@@ -28,6 +28,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "DragDrop Payload")
 	TWeakObjectPtr<UInv_InventoryGrid> OwningGrid;
 
+	// Shift+drag on a stack: the drop asks how many to split off instead of moving the whole stack.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "DragDrop Payload")
+	bool bSplitStack{false};
+
 protected:
 	virtual void DragCancelled_Implementation(const FPointerEvent& PointerEvent) override;
 };

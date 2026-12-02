@@ -76,6 +76,20 @@ private:
 };
 
 USTRUCT(BlueprintType)
+struct FInv_WeightFragment : public FInv_ItemFragment
+{
+	GENERATED_BODY()
+
+	int32 GetWeight() const { return Weight; }
+	void SetWeight(const int32 Size) { Weight = Size; }
+
+private:
+
+	UPROPERTY(EditAnywhere, Category="Inventory")
+	int32 Weight{1};
+};
+
+USTRUCT(BlueprintType)
 struct FInv_ImageFragment : public FInv_InventoryItemFragment
 {
 	GENERATED_BODY()
@@ -250,7 +264,7 @@ struct FInv_EquipmentFragment : public FInv_InventoryItemFragment
 	FGameplayTag GetEquipmentType() const { return EquipmentType; }
 
 	AInv_EquipActor* SpawnAttachedActor(USkeletalMeshComponent* AttachMesh) const;
-	void DestroyAttachedActor();
+	void DestroyAttachedActor() const;
 	void SetEquipActor(AInv_EquipActor* Actor);
 
 private:
@@ -269,3 +283,4 @@ private:
 	FGameplayTag EquipmentType = FGameplayTag::EmptyTag;
 	
 };
+

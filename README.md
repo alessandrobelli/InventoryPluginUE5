@@ -13,8 +13,8 @@ A multiplayer grid-based inventory system for Unreal Engine 5.6 and 5.8 featurin
 - **Spatial Grid Layout** - Multi-slot items with configurable dimensions and grid padding
 - **GameplayTag Identification** - Tag-based item identification and querying instead of hard-coded IDs
 - **Stack Management** - Configurable max stack sizes with automatic stack merging
-- **Item Categories** - Automatic categorization (Equippable, Consumable, Craftable) with category-specific grids
-- **Weight System** - Automatic player movement speed adjustment based on total inventory weight
+- **Item Categories** - Automatic categorization (Equippable, Consumable, Craftable); one unified grid or one grid per category
+- **Weight System** - Total carried weight picks a tier (Light, Medium, Heavy, Overburdened) that scales the character's own walk speed
 - **Server-Authoritative** - All inventory operations validated on server with FastArray replication
 
 ### Equipment System
@@ -30,10 +30,13 @@ A multiplayer grid-based inventory system for Unreal Engine 5.6 and 5.8 featurin
 
 ### UI System
 - **Spatial Grid Widget** - Visual grid representation with multi-slot item support
+- **Unified or Tabbed Grids** - Bind `Grid_Unified` for a single grid that accepts every category; without it, the Equippables/Consumables/Craftables grids and their tab buttons are used
 - **Drag-Drop System** - Drag-drop between inventory grid slots (move, stack, swap) and out of the grid to drop items in the world
+- **Stack Splitting** - Shift+drag a stack to where the new stack should go, then pick the amount (onto an empty spot or a matching stack)
+- **Weight Display** - Optional `Text_TotalWeight` text shows the total weight and tier
 - **Item Hover Tooltips** - Detailed item information on mouse hover via `UInv_HoverItem`
 - **Item Description Panel** - Stat display and item details via composite pattern widgets
-- **Context Menus** - Right-click popup menus for split, drop, consume actions
+- **Context Menus** - Right-click popup menus for drop and consume actions
 - **HUD Integration** - Pickup notifications and status messages via `UInv_HUDWidget`
 - **Composite Widget System** - Flexible UI composition using `UInv_CompositeBase` pattern
 
@@ -172,12 +175,12 @@ EquipmentComponent->SetOwningSkeletalMesh(GetMesh());
 
 ```cpp
 // Find item by GameplayTag
-FGameplayTag KeyTag = FGameplayTag::RequestGameplayTag(FName("GameItems.Keys.GoldenKey"));
-UInv_InventoryItem* Item = InventoryComponent->FindItemByTag(KeyTag);
+FGameplayTag SwordTag = FGameplayTag::RequestGameplayTag(FName("GameItems.Equipment.Weapons.Sword"));
+UInv_InventoryItem* Item = InventoryComponent->FindItemByTag(SwordTag);
 
 if (Item != nullptr)
 {
-    UE_LOG(LogTemp, Log, TEXT("Player has the golden key!"));
+    UE_LOG(LogTemp, Log, TEXT("Player has a sword"));
 }
 
 // Get inventory weight
@@ -240,13 +243,13 @@ InventoryComponent->OnItemEquipped.AddDynamic(this, &AMyCharacter::OnItemEquippe
 | Widget Class | Purpose |
 |--------------|---------|
 | `UInv_InventoryBase` | Base inventory menu widget |
-| `UInv_InventoryGrid` | Category-specific spatial grid |
+| `UInv_InventoryGrid` | Spatial grid for one category, or for all of them (`bAcceptAllCategories`) |
 | `UInv_GridSlot` | Individual grid slot widget |
 | `UInv_SlottedItem` | Visual item representation in grid (starts drags) |
 | `UInv_DragDropOperation` | Drag-drop payload: dragged item, source widget, owning grid |
 | `UInv_HoverItem` | Item tooltip on mouse hover |
 | `UInv_ItemDescription` | Item stats and description panel |
-| `UInv_ItemPopUp` | Right-click context menu |
+| `UInv_ItemPopUp` | Right-click context menu, also used as the split amount picker |
 | `UInv_HUDWidget` | Main HUD with pickup messages |
 | `UInv_EquippedGridSlot` | Equipment slot widget |
 | `UInv_CompositeBase` | Base for composite pattern widgets |
@@ -271,9 +274,30 @@ FInventoryMenuToggle OnInventoryMenuToggle;    // Called when UI opens/closes
 - **E / Primary Interact** - Pick up item from world
 - **I / Toggle Inventory** - Open/close inventory menu
 - **Left Mouse Drag** - Drag an item to move it, stack it onto a matching item or swap it with another item
-- **Left Mouse** (while holding a split stack) - Place the held stack in an empty spot
-- **Right Mouse** - Open context menu (split/drop/consume)
+- **Shift + Left Mouse Drag** (on a stack) - Split: release where the new stack goes and choose the amount; releasing outside the grid cancels
+- **Right Mouse** - Open context menu (drop/consume)
 - **Drop outside grid** - Drop item to world
+
+### Weight Tiers
+
+`AInv_PlayerController` adds `BasePlayerWeight` to the inventory weight (item weight x stack count) and compares the total with three thresholds, all editable in the Blueprint defaults:
+
+| Tier | Default total weight | Default speed |
+|------|----------------------|---------------|
+| Light | up to 25 | x1.0 |
+| Medium | up to 50 | x0.85 |
+| Heavy | up to 75 | x0.7 |
+| Overburdened | above 75 | x0.5 |
+
+The multiplier is applied to the character's current `MaxWalkSpeed`, so your own walk speed is kept. If your game sets `MaxWalkSpeed` directly (for example when sprinting), apply `GetWeightSpeedMultiplier()` to that value too.
+
+## Tests
+
+The plugin has automation tests (`Plugins/Inventory/Source/Inventory/Private/Tests`) for the grid index math, widget bounds and clamping, 2D grid iteration, weight tiers, stack transfer amounts and item weight. Run them in the editor from **Tools > Session Frontend > Automation** (filter `Inventory`), or headless:
+
+```powershell
+& "<UE>\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "<Project>.uproject" -ExecCmds="Automation RunTests Inventory;Quit" -unattended -nullrhi -nosplash
+```
 
 ## Support
 
@@ -322,6 +346,14 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Project Status
 
 ### Recent Updates
+
+- **v1.3.0** (2026-12-02)
+  - Unified grid (`Grid_Unified`) with fallback to the category grids and tabs
+  - Weight system: `FInv_WeightFragment`, inventory weight, weight tiers that scale the character's own walk speed, total weight display
+  - Shift+drag stack splitting; the right-click menu no longer splits
+  - `IInv_Interactable` actors (doors, levers, ...) are used with the interact key
+  - Pickup montages can play on a first-person mesh
+  - Automation tests for the plugin's pure logic
 
 - **v1.2.0** (2026-12-02)
   - Added the missing `UInv_DragDropOperation` class and the drag start code in `UInv_SlottedItem` ([#1](https://github.com/alessandrobelli/InventoryPluginUE5/issues/1))

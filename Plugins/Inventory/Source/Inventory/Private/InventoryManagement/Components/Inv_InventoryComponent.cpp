@@ -44,8 +44,9 @@ void UInv_InventoryComponent::TryAddItem(UInv_ItemComponent* ItemComponent)
 	if (Result.Item.IsValid() && Result.bStackable)
 	{
 		// add stacks to the existing item and not create a new item of this type
-		OnStackChange.Broadcast(Result);
 		Server_AddStacksToItem(ItemComponent, Result.TotalRoomToFill, Result.Remainder);
+		// Broadcast after the stack has been updated (works in single-player/standalone)
+		OnStackChange.Broadcast(Result);
 	}
 	else if (Result.TotalRoomToFill > 0)
 	{
@@ -69,8 +70,9 @@ void UInv_InventoryComponent::Server_AddNewItem_Implementation(UInv_ItemComponen
 	{
 		ItemComponent->PickedUp();
 	}
-	else if (FInv_StackableFragment* StackableFragment = ItemComponent->GetItemManifestMutable().GetFragmentOfTypeMutable<
-		FInv_StackableFragment>())
+	else if (FInv_StackableFragment* StackableFragment = ItemComponent->GetItemManifestMutable().
+	                                                                    GetFragmentOfTypeMutable<
+		                                                                    FInv_StackableFragment>())
 	{
 		StackableFragment->SetStackCount(Remainder);
 	}
@@ -92,8 +94,9 @@ void UInv_InventoryComponent::Server_AddStacksToItem_Implementation(UInv_ItemCom
 	{
 		ItemComponent->PickedUp();
 	}
-	else if (FInv_StackableFragment* StackableFragment = ItemComponent->GetItemManifestMutable().GetFragmentOfTypeMutable<
-		FInv_StackableFragment>())
+	else if (FInv_StackableFragment* StackableFragment = ItemComponent->GetItemManifestMutable().
+	                                                                    GetFragmentOfTypeMutable<
+		                                                                    FInv_StackableFragment>())
 	{
 		StackableFragment->SetStackCount(Remainder);
 	}
@@ -133,6 +136,49 @@ void UInv_InventoryComponent::SpawnDropItem(UInv_InventoryItem* Item, int32 Stac
 		StackableFragment->SetStackCount(StackCount);
 	}
 	ItemManifest.SpawnPickupActor(this, SpawnLocation, SpawnRotation);
+}
+
+int32 UInv_InventoryComponent::GetInventoryWeight() const
+{
+	int32 TotalWeight = 0;
+	TArray<UInv_InventoryItem*> AllItems = InventoryList.GetAllItems();
+
+	for (const UInv_InventoryItem* Item : AllItems)
+	{
+		if (!IsValid(Item)) continue;
+
+		int32 ItemWeight = Item->GetItemWeight();
+		if (ItemWeight > 0)
+		{
+			// For stackable items, multiply by stack count
+			int32 StackCount = FMath::Max(1, Item->GetTotalStackCount());
+			TotalWeight += ItemWeight * StackCount;
+		}
+	}
+
+	return TotalWeight;
+}
+
+UInv_InventoryItem* UInv_InventoryComponent::FindItemByTag(const FGameplayTag& ItemTag)
+{
+	return InventoryList.FindFirstItemByType(ItemTag);
+}
+
+void UInv_InventoryComponent::DebugPrintInventoryTags() const
+{
+	UE_LOG(LogTemp, Warning, TEXT("=== Inventory Contents ==="));
+	TArray<UInv_InventoryItem*> AllItems = InventoryList.GetAllItems();
+	for (UInv_InventoryItem* Item : AllItems)
+	{
+		if (Item)
+		{
+			FGameplayTag ItemTag = Item->GetItemManifest().GetItemType();
+			UE_LOG(LogTemp, Warning, TEXT("  - Item: %s | Tag: %s"),
+				*Item->GetName(),
+				*ItemTag.ToString());
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("========================="));
 }
 
 
@@ -207,6 +253,7 @@ void UInv_InventoryComponent::ConstructInventory()
 	checkf(OwningController.IsValid(), TEXT("Inventory component should have a valid owner controller."));
 	if (!OwningController->IsLocalController()) return;
 
+	if (!IsValid(InventoryMenuClass)) return;
 	InventoryMenu = CreateWidget<UInv_InventoryBase>(OwningController.Get(), InventoryMenuClass);
 	InventoryMenu->AddToViewport();
 	CloseInventoryMenu();

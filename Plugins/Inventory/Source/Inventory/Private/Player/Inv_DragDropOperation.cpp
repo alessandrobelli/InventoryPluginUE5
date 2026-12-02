@@ -10,6 +10,13 @@ void UInv_DragDropOperation::DragCancelled_Implementation(const FPointerEvent& P
 {
 	Super::DragCancelled_Implementation(PointerEvent);
 
+	// A split released outside the grid is cancelled instead of dropping the whole stack.
+	if (bSplitStack && OriginalSlotWidget)
+	{
+		OriginalSlotWidget->SetVisibility(ESlateVisibility::Visible);
+		return;
+	}
+
 	// The drop was not handled by any widget: let the grid drop the item to the world.
 	if (UInv_InventoryGrid* OwningGridPtr = OwningGrid.Get())
 	{

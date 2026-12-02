@@ -44,46 +44,66 @@ void UInv_ItemComponent::PickedUp()
 
 void UInv_ItemComponent::PlayPickupSequence(ACharacter* PickingCharacter)
 {
-	if (!PickingCharacter)
-	{
-		return;
-	}
+    if (!PickingCharacter)
+    {
+       return;
+    }
 
-	// Play animation montage if set
-	if (PickupMontage)
-	{
-		if (UAnimInstance* AnimInstance = PickingCharacter->GetMesh()->GetAnimInstance())
-		{
-			// Play the montage with the specified playback rate
-			AnimInstance->Montage_Play(PickupMontage, PlaybackRate);
-			
-			// Disable movement during animation
-			if (UCharacterMovementComponent* MovementComp = PickingCharacter->GetCharacterMovement())
-			{
-				MovementComp->DisableMovement();
-				
-				// Re-enable movement after animation delay
-				FTimerHandle EnableTimer;
-				GetWorld()->GetTimerManager().SetTimer(EnableTimer, 
-					[MovementComp]() {
-						if (MovementComp)
-						{
-							MovementComp->SetMovementMode(MOVE_Walking);
-						}
-					}, 
-					AnimationDelay, false);
-			}
-		}
-	}
-	
-	// Play sound at pickup location
-	if (PickupSound && GetOwner())
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, PickupSound, GetOwner()->GetActorLocation());
-	}
-	
-	// Call blueprint event for additional effects (particles, etc.)
-	OnPickedUp();
+    // Find the first person mesh by iterating through skeletal mesh components
+    USkeletalMeshComponent* FirstPersonMesh = nullptr;
+    TArray<USkeletalMeshComponent*> MeshComponents;
+    PickingCharacter->GetComponents<USkeletalMeshComponent>(MeshComponents);
+    
+    for (USkeletalMeshComponent* MeshComp : MeshComponents)
+    {
+        // First person mesh is typically set to "OnlyOwnerSee"
+        if (MeshComp && MeshComp->bOnlyOwnerSee)
+        {
+            FirstPersonMesh = MeshComp;
+            break;
+        }
+    }
+
+    // Characters without a first person mesh play the montage on their main mesh.
+    if (!FirstPersonMesh)
+    {
+        FirstPersonMesh = PickingCharacter->GetMesh();
+    }
+
+    if (PickupMontage && FirstPersonMesh)
+    {
+       if (UAnimInstance* AnimInstance = FirstPersonMesh->GetAnimInstance())
+       {
+          // Play the montage with the specified playback rate
+          AnimInstance->Montage_Play(PickupMontage, PlaybackRate);
+          
+          // Disable movement during animation
+          if (UCharacterMovementComponent* MovementComp = PickingCharacter->GetCharacterMovement())
+          {
+             MovementComp->DisableMovement();
+             
+             // Re-enable movement after animation delay
+             FTimerHandle EnableTimer;
+             GetWorld()->GetTimerManager().SetTimer(EnableTimer, 
+                [MovementComp]() {
+                   if (MovementComp)
+                   {
+                      MovementComp->SetMovementMode(MOVE_Walking);
+                   }
+                }, 
+                AnimationDelay, false);
+          }
+       }
+    }
+    
+    // Play sound at pickup location
+    if (PickupSound && GetOwner())
+    {
+       UGameplayStatics::PlaySoundAtLocation(this, PickupSound, GetOwner()->GetActorLocation());
+    }
+    
+    // Call blueprint event for additional effects (particles, etc.)
+    OnPickedUp();
 }
 
 #if WITH_EDITOR

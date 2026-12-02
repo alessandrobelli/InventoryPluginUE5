@@ -723,15 +723,8 @@ void UInv_InventoryGrid::CreateItemPopUp(const int32 GridIndex)
 	CanvasSlot->SetPosition(MousePosition - ItemPopUpOffset);
 	CanvasSlot->SetSize(ItemPopUp->GetBoxSize());
 	
-	const int32 SliderMax = GridSlots[GridIndex]->GetStackCount() -1;
-	if (RightClickedItem->IsStackable() && SliderMax>0)
-	{
-		ItemPopUp->OnSplit.BindDynamic(this, &ThisClass::OnPopUpMenuSplit);
-		ItemPopUp->SetSliderParams(SliderMax, FMath::Max(1, GridSlots[GridIndex]->GetStackCount() / 2)); // default to half the stack size
-	}else
-	{
-		ItemPopUp->CollapseSplitButton();
-	}
+	// Stacks are split with Shift+drag (see CreateSplitPopUp), so the context menu has no split.
+	ItemPopUp->CollapseSplitButton();
 
 	ItemPopUp->OnDrop.BindDynamic(this, &ThisClass::OnPopUpMenuDrop);
 
@@ -912,6 +905,7 @@ void UInv_InventoryGrid::HandleItemDragStarted(UInv_DragDropOperation* Operation
     const int32 GridIndex = Operation->OriginalSlotWidget->GetGridIndex();
     const int32 ActualStackCount = Item->IsStackable() && GridSlots.IsValidIndex(GridIndex) ? 
         GridSlots[GridIndex]->GetStackCount() : 0;
+    if (ActualStackCount < 2) Operation->bSplitStack = false;
     HoverItemVisual->UpdateStackCount(ActualStackCount);
 
     Operation->DefaultDragVisual = HoverItemVisual;
@@ -1174,6 +1168,15 @@ bool UInv_InventoryGrid::HandleDrop(UDragDropOperation* Operation, const FIntPoi
 	UInv_DragDropOperation* DragOperation = Cast<UInv_DragDropOperation>(Operation);
     if (!DragOperation || !DragOperation->DraggedItemData || !DragOperation->OriginalSlotWidget) return false;
 
+    // Slot indices belong to the grid the drag started in: a drop on another grid changes nothing.
+    // Returning true keeps the item from being dropped into the world.
+    if (DragOperation->OwningGrid.Get() != this)
+    {
+        DragOperation->OriginalSlotWidget->SetVisibility(ESlateVisibility::Visible);
+        UnHighlightSlots(LastHighlightedIndex, LastHighlightedDimensions);
+        return true;
+    }
+
     // --- State Acquisition ---
     UInv_InventoryItem* DraggedItem = DragOperation->DraggedItemData;
     const int32 OriginalIndex = DragOperation->OriginalSlotWidget->GetGridIndex();
@@ -1183,6 +1186,15 @@ bool UInv_InventoryGrid::HandleDrop(UDragDropOperation* Operation, const FIntPoi
     const FInv_SpaceQueryResult SpaceCheckResult = CheckHoverPosition(Tile, Dimensions);
     
     UnHighlightSlots(LastHighlightedIndex, LastHighlightedDimensions);
+
+    // --- Shift+drag: ask how many to split off; OnDragSplitConfirmed moves them ---
+    if (DragOperation->bSplitStack)
+    {
+        DragOperation->OriginalSlotWidget->SetVisibility(ESlateVisibility::Visible);
+        PendingSplitTile = Tile;
+        CreateSplitPopUp(OriginalIndex);
+        return true;
+    }
 
     // --- Logic Path 1: Drop on Empty Space ---
     if (SpaceCheckResult.bHasSpace)
@@ -1296,22 +1308,74 @@ void UInv_InventoryGrid::OnGridSlotDragOver(int32 GridIndex, UDragDropOperation*
 	}
 }
 
-void UInv_InventoryGrid::OnPopUpMenuSplit(int32 SplitAmount, int32 Index)
+void UInv_InventoryGrid::CreateSplitPopUp(const int32 SourceIndex)
 {
-	UInv_InventoryItem* RightClickedItem = GridSlots[Index]->GetInventoryItem().Get();
-	if (!IsValid(RightClickedItem)) return;
-	if (!RightClickedItem->IsStackable()) return;
-	const int32 UpperLeftIndex = GridSlots[Index]->GetUpperLeftIndex();
-	UInv_GridSlot* UpperLeftGridSlot = GridSlots[UpperLeftIndex];
-	const int32 StackCount = UpperLeftGridSlot->GetStackCount();
-	const int32 NewStackCount = StackCount - SplitAmount;
+	if (!GridSlots.IsValidIndex(SourceIndex) || !IsValid(ItemPopUpClass) || !OwningCanvasPanel.IsValid()) return;
+	if (IsValid(GridSlots[SourceIndex]->GetItemPopUp())) return;
 
-	UpperLeftGridSlot->SetStackCount(NewStackCount);
-	SlottedItems.FindChecked(UpperLeftIndex)->UpdateStackCount(NewStackCount);
+	const int32 StackCount = GridSlots[SourceIndex]->GetStackCount();
+	if (StackCount < 2) return;
 
-	AssignHoverItem(RightClickedItem, UpperLeftIndex, UpperLeftIndex);
-	HoverItem->UpdateStackCount(SplitAmount);
-	
+	ItemPopUp = CreateWidget<UInv_ItemPopUp>(this, ItemPopUpClass);
+	GridSlots[SourceIndex]->SetItemPopUp(ItemPopUp);
+	OwningCanvasPanel->AddChild(ItemPopUp);
+	UCanvasPanelSlot* CanvasSlot = UWidgetLayoutLibrary::SlotAsCanvasSlot(ItemPopUp);
+	const FVector2D MousePosition = UWidgetLayoutLibrary::GetMousePositionOnViewport(GetOwningPlayer());
+	CanvasSlot->SetPosition(MousePosition - ItemPopUpOffset);
+	CanvasSlot->SetSize(ItemPopUp->GetBoxSize());
+
+	ItemPopUp->CollapseDropButton();
+	ItemPopUp->CollapseConsumeButton();
+	ItemPopUp->SetSliderParams(StackCount - 1, FMath::Max(1, StackCount / 2));
+	ItemPopUp->OnSplit.BindDynamic(this, &ThisClass::OnDragSplitConfirmed);
+}
+
+void UInv_InventoryGrid::OnDragSplitConfirmed(int32 SplitAmount, int32 SourceIndex)
+{
+	const FIntPoint TargetTile = PendingSplitTile;
+	PendingSplitTile = FIntPoint(INDEX_NONE, INDEX_NONE);
+
+	if (!GridSlots.IsValidIndex(SourceIndex)) return;
+	UInv_InventoryItem* Item = GridSlots[SourceIndex]->GetInventoryItem().Get();
+	if (!IsValid(Item) || !Item->IsStackable()) return;
+
+	const int32 SourceStack = GridSlots[SourceIndex]->GetStackCount();
+	if (SourceStack < 2) return;
+	SplitAmount = FMath::Clamp(SplitAmount, 1, SourceStack - 1);
+
+	const FIntPoint Dimensions = GetItemDimensions(Item->GetItemManifest());
+	const FInv_SpaceQueryResult SpaceCheckResult = CheckHoverPosition(TargetTile, Dimensions);
+
+	int32 MovedAmount = 0;
+	if (SpaceCheckResult.bHasSpace)
+	{
+		// Empty space: the split part becomes a new stack there.
+		const int32 TargetIndex = UInv_WidgetUtils::GetIndexFromPosition(TargetTile, Columns);
+		if (!GridSlots.IsValidIndex(TargetIndex)) return;
+		AddItemAtIndex(Item, TargetIndex, true, SplitAmount);
+		UpdateGridSlots(Item, TargetIndex, true, SplitAmount);
+		MovedAmount = SplitAmount;
+	}
+	else if (SpaceCheckResult.ValidItem.IsValid() && SpaceCheckResult.UpperLeftIndex != SourceIndex)
+	{
+		// Another stack of the same item: merge as much as fits.
+		const UInv_InventoryItem* TargetItem = SpaceCheckResult.ValidItem.Get();
+		const int32 TargetIndex = SpaceCheckResult.UpperLeftIndex;
+		if (!TargetItem->IsStackable() || TargetItem->GetItemManifest().GetItemType() != Item->GetItemManifest().GetItemType()) return;
+
+		const FInv_StackableFragment* StackableFragment = TargetItem->GetItemManifest().GetFragmentOfType<FInv_StackableFragment>();
+		const int32 MaxStackSize = StackableFragment ? StackableFragment->GetMaxStackSize() : 1;
+		const int32 TargetStack = GridSlots[TargetIndex]->GetStackCount();
+		MovedAmount = UInv_InventoryStatics::GetStackTransferAmount(SplitAmount, TargetStack, MaxStackSize);
+		if (MovedAmount <= 0) return;
+
+		GridSlots[TargetIndex]->SetStackCount(TargetStack + MovedAmount);
+		SlottedItems.FindChecked(TargetIndex)->UpdateStackCount(TargetStack + MovedAmount);
+	}
+	if (MovedAmount <= 0) return;
+
+	GridSlots[SourceIndex]->SetStackCount(SourceStack - MovedAmount);
+	SlottedItems.FindChecked(SourceIndex)->UpdateStackCount(SourceStack - MovedAmount);
 }
 
 void UInv_InventoryGrid::OnPopUpMenuDrop(int32 Index)
