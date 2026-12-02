@@ -11,6 +11,7 @@ class UImage;
 class UTextBlock;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FSlottedItemClicked, int32, GridIndex, const FPointerEvent&, MouseEvent);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSlottedItemDragStarted, class UInv_DragDropOperation*, Operation);
 
 UCLASS()
 class INVENTORY_API UInv_SlottedItem : public UUserWidget
@@ -22,7 +23,9 @@ public:
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
-	
+	virtual void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent,
+	                                  UDragDropOperation*& OutOperation) override;
+
 	bool IsStackable() const { return bIsStackable; }
 	void SetIsStackable(bool bInIsStackable) { bIsStackable = bInIsStackable; }
 	UImage* GetIconImage() const { return Image_Icon; }
@@ -44,6 +47,9 @@ public:
 
 	
 	FSlottedItemClicked OnSlottedItemClicked;
+
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FOnSlottedItemDragStarted OnDragStarted;
 	
 	
 private:

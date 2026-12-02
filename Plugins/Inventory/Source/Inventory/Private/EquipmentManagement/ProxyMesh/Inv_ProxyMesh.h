@@ -25,11 +25,11 @@ private:
 	// this is the mesh on the player-controlled character
 	TWeakObjectPtr<USkeletalMeshComponent> SourceMesh;
 
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, Category = "Inventory")
 	TObjectPtr<UInv_EquipmentComponent> EquipmentComponent;
 
 	// this is the proxy mesh we will see in the inventory menu
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, Category = "Inventory")
 	TObjectPtr<USkeletalMeshComponent> Mesh;
 
 	FTimerHandle TimerForNextTick;

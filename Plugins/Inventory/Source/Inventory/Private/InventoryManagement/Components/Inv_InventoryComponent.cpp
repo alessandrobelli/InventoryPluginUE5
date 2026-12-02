@@ -9,6 +9,7 @@
 #include "Items/Inv_InventoryItem.h"
 #include "Items/Fragments/Inv_ItemFragment.h"
 #include "Widgets/Inventory/InventoryBase/Inv_InventoryBase.h"
+#include "GameFramework/Pawn.h"
 
 // Sets default values for this component's properties
 UInv_InventoryComponent::UInv_InventoryComponent() : InventoryList(this)

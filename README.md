@@ -1,10 +1,10 @@
 # Inventory System Plugin for Unreal Engine 5
 
-   ![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.6+-blue)
+   ![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.6%20%7C%205.8-blue)
    ![License](https://img.shields.io/badge/License-MIT-green)
    ![C++](https://img.shields.io/badge/C%2B%2B-17-orange)
 
-A multiplayer grid-based inventory system for Unreal Engine 5.6+ featuring fragment-based item composition, spatial grid UI with drag-drop, equipment management and network replication.
+A multiplayer grid-based inventory system for Unreal Engine 5.6 and 5.8 featuring fragment-based item composition, spatial grid UI with drag-drop, equipment management and network replication.
 
 ## Features
 
@@ -30,7 +30,7 @@ A multiplayer grid-based inventory system for Unreal Engine 5.6+ featuring fragm
 
 ### UI System
 - **Spatial Grid Widget** - Visual grid representation with multi-slot item support
-- **Drag-Drop System** - Full drag-drop between inventory slots, equipment slots, and world
+- **Drag-Drop System** - Drag-drop between inventory grid slots (move, stack, swap) and out of the grid to drop items in the world
 - **Item Hover Tooltips** - Detailed item information on mouse hover via `UInv_HoverItem`
 - **Item Description Panel** - Stat display and item details via composite pattern widgets
 - **Context Menus** - Right-click popup menus for split, drop, consume actions
@@ -52,16 +52,16 @@ A multiplayer grid-based inventory system for Unreal Engine 5.6+ featuring fragm
 ## Installation
 
 ### Requirements
-- Unreal Engine 5.6 or higher
+- Unreal Engine 5.6 or 5.8 (both built and checked; 5.7 is untested)
 - C++17 compiler (MSVC 2022 or later)
 - Git (for version control)
 
 ### Step-by-Step Installation
 
-1. **Clone or download this repository** into your project's `Plugins` folder:
-   ```bash
-   cd YourProject/Plugins
-   git clone https://github.com/alessandrobelli/InventoryPluginUE5.git Inventory
+1. **Copy the plugin into your project.** This repository is a full demo project; the plugin itself is the `Plugins/Inventory` folder:
+   ```powershell
+   git clone https://github.com/alessandrobelli/InventoryPluginUE5.git
+   Copy-Item -Recurse InventoryPluginUE5\Plugins\Inventory YourProject\Plugins\Inventory
    ```
 
 2. **Add the plugin to your project's `.uproject` file**:
@@ -242,7 +242,8 @@ InventoryComponent->OnItemEquipped.AddDynamic(this, &AMyCharacter::OnItemEquippe
 | `UInv_InventoryBase` | Base inventory menu widget |
 | `UInv_InventoryGrid` | Category-specific spatial grid |
 | `UInv_GridSlot` | Individual grid slot widget |
-| `UInv_SlottedItem` | Visual item representation in grid |
+| `UInv_SlottedItem` | Visual item representation in grid (starts drags) |
+| `UInv_DragDropOperation` | Drag-drop payload: dragged item, source widget, owning grid |
 | `UInv_HoverItem` | Item tooltip on mouse hover |
 | `UInv_ItemDescription` | Item stats and description panel |
 | `UInv_ItemPopUp` | Right-click context menu |
@@ -269,8 +270,8 @@ FInventoryMenuToggle OnInventoryMenuToggle;    // Called when UI opens/closes
 
 - **E / Primary Interact** - Pick up item from world
 - **I / Toggle Inventory** - Open/close inventory menu
-- **Left Mouse** - Click to pick up item from slot
-- **Left Mouse Drag** - Drag item to move between slots
+- **Left Mouse Drag** - Drag an item to move it, stack it onto a matching item or swap it with another item
+- **Left Mouse** (while holding a split stack) - Place the held stack in an empty spot
 - **Right Mouse** - Open context menu (split/drop/consume)
 - **Drop outside grid** - Drop item to world
 
@@ -321,6 +322,12 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Project Status
 
 ### Recent Updates
+
+- **v1.2.0** (2026-12-02)
+  - Added the missing `UInv_DragDropOperation` class and the drag start code in `UInv_SlottedItem` ([#1](https://github.com/alessandrobelli/InventoryPluginUE5/issues/1))
+  - Unreal Engine 5.8 support
+  - Removed the deprecated `StructUtils` module dependency (`FInstancedStruct` is in CoreUObject since UE 5.5)
+  - Added missing includes so the plugin compiles on its own (outside unity builds) for Editor, Game and Shipping targets
 
 - **v1.1.0** (2025-11-16)
   - Fixed drag-drop edge highlighting issues

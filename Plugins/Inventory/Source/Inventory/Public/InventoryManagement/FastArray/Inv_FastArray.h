@@ -5,6 +5,8 @@
 
 #include "Inv_FastArray.generated.h"
 
+class UActorComponent;
+
 struct FGameplayTag;
 class UInv_InventoryComponent;
 class UInv_InventoryItem;

@@ -18,6 +18,8 @@
 #include "Widgets/Inventory/SlottedItems/Inv_EquippedSlottedItem.h"
 #include "Widgets/Inventory/Spatial/Inv_InventoryGrid.h"
 #include "Widgets/ItemDescription/Inv_ItemDescription.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 void UInv_SpatialInventory::NativeOnInitialized()
 {

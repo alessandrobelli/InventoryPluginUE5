@@ -5,6 +5,10 @@
 
 #include "EquipmentManagement/Components/Inv_EquipmentComponent.h"
 #include "GameFramework/Character.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+#include "Animation/AnimInstance.h"
 
 
 // Sets default values

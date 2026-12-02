@@ -26,8 +26,8 @@ public class Inventory : ModuleRules
 			new string[]
 			{
 				"Core",
+				"CoreUObject", // FInstancedStruct lives here since UE 5.5 (StructUtils plugin is deprecated)
 				"NetCore",
-				"StructUtils",
 				"GameplayTags"
 				// ... add other public dependencies that you statically link with here ...
 			}
@@ -37,12 +37,10 @@ public class Inventory : ModuleRules
 		PrivateDependencyModuleNames.AddRange(
 			new string[]
 			{
-				"CoreUObject",
 				"Engine",
 				"Slate",
-				"SlateCore", 
-				"EnhancedInput", 
-				"EnhancedInput", 
+				"SlateCore",
+				"EnhancedInput",
 				"UMG",
 				"InputCore",
 				// ... add private dependencies that you statically link with here ...	

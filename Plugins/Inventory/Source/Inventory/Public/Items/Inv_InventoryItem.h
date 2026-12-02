@@ -32,7 +32,7 @@ public:
 private:
 
 	
-	UPROPERTY(VisibleAnywhere, meta = (BaseStruct = "Script/Inventory.Inv_ItemManifest"), Replicated)
+	UPROPERTY(VisibleAnywhere, Category = "Inventory", meta = (BaseStruct = "/Script/Inventory.Inv_ItemManifest"), Replicated)
 	FInstancedStruct ItemManifest;
 
 	UPROPERTY(Replicated)

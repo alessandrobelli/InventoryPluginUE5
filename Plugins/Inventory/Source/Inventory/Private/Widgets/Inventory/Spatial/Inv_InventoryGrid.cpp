@@ -3,7 +3,6 @@
 
 #include "Widgets/Inventory/Spatial/Inv_InventoryGrid.h"
 
-#include "INodeAndChannelMappings.h"
 #include "Inventory.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanel.h"
@@ -20,6 +19,8 @@
 #include "Widgets/Inventory/SlottedItems/Inv_SlottedItem.h"
 #include "Widgets/Utils/Inv_WidgetUtils.h"
 #include "Widgets/ItemPopUp/Inv_ItemPopUp.h"
+#include "Engine/Texture2D.h"
+#include "Brushes/SlateNoResource.h"
 
 void UInv_InventoryGrid::NativeOnInitialized()
 {
@@ -356,7 +357,7 @@ void UInv_InventoryGrid::AddItemAtIndex(UInv_InventoryItem* Item, const int32 In
 UInv_SlottedItem* UInv_InventoryGrid::CreateSlottedItem(UInv_InventoryItem* Item, const bool bStackable,
                                                         const int32 StackAmount, const FInv_GridFragment* GridFragment,
                                                         const FInv_ImageFragment* ImageFragment,
-                                                        const int32 Index) const
+                                                        const int32 Index)
 {
 	if (!IsValid(SlottedItemClass)) return nullptr;
 	UInv_SlottedItem* SlottedItem = CreateWidget<UInv_SlottedItem>(GetOwningPlayer(), SlottedItemClass);

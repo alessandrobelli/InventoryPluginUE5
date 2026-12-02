@@ -3,6 +3,8 @@
 #include "InventoryManagement/Components/Inv_InventoryComponent.h"
 #include "Items/Inv_InventoryItem.h"
 #include "Items/Components/Inv_ItemComponent.h"
+#include "Components/ActorComponent.h"
+#include "GameFramework/Actor.h"
 
 
 TArray<UInv_InventoryItem*> FInv_InventoryFastArray::GetAllItems() const

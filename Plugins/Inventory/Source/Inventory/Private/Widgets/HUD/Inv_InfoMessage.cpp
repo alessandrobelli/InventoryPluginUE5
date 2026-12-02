@@ -4,6 +4,8 @@
 #include "Widgets/HUD/Inv_InfoMessage.h"
 
 #include "Components/TextBlock.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 void UInv_InfoMessage::NativeOnInitialized()
 {
